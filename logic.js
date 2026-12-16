@@ -45,6 +45,14 @@ export const totalLeft = (rows) => rows.reduce((s, r) => s + r.s.left, 0);
 // A typed amount in lei to bani; NaN when it is not a positive amount.
 export const toBani = (lei) => (Number.isFinite(lei) && lei > 0 ? Math.round(lei * 100) : NaN);
 
+// Euro: amounts stay stored in lei; `rate` is lei for one euro.
+export const toEuroCents = (bani, rate) => Math.round(bani / rate);
+// A typed amount in the shown currency to bani (NaN when not a positive amount).
+export const fromTyped = (value, cur, rate) => (cur === 'eur' ? Math.round(toBani(value) * rate) : toBani(value));
+// Euro typed back into lei can miss the lei figure it was shown from by a few bani;
+// within one euro cent, take that figure so a debt can still reach exactly zero.
+export const snap = (bani, targets, rate) => targets.find((x) => Math.abs(x - bani) <= Math.ceil(rate)) ?? bani;
+
 // Checks a backup file's contents before it replaces anything.
 export function validDebts(list) {
   return Array.isArray(list) && list.every((d) => d && typeof d.id === 'string' && typeof d.name === 'string'

@@ -26,6 +26,7 @@
   <div class="top">
     <button class="back" id="backBtn" type="button" hidden><svg><use href="#i-back"/></svg><span data-t>All debts</span></button>
     <h1 id="title" data-t>Debt tracker</h1>
+    <div class="curSwitch" id="curSwitch" role="group"><button type="button" data-cur="lei">lei</button><button type="button" data-cur="eur">€</button></div>
   </div>
   <div class="boxes">
     <div class="box wide"><div class="lab" id="box1Lab"></div><div class="big" id="box1"></div><div class="sub" id="box1Sub"></div></div>
@@ -44,13 +45,14 @@
     <ul class="bills" id="doneDebts"></ul>
   </details>
   <section class="more" aria-labelledby="moreTitle">
-    <h2 id="moreTitle" data-t>Backup and language</h2>
+    <h2 id="moreTitle" data-t>Backup, language and currency</h2>
     <p class="note" data-t>Everything stays on this phone. Clearing Safari’s data deletes it, so save a backup now and then.</p>
     <div class="btnRow">
       <button type="button" class="ghost" id="exportBtn" data-t>Save backup</button>
       <button type="button" class="ghost" id="importBtn" data-t>Restore backup</button>
       <button type="button" class="ghost" id="langBtn"></button>
     </div>
+    <p class="note rate" id="rateNote"></p>
     <input type="file" id="importFile" accept="application/json,.json" hidden>
     <p class="status" id="backupStatus" role="status"></p>
   </section>
@@ -80,8 +82,8 @@
       <label><input type="radio" name="kind" value="monthly" checked><span data-t>Every month</span></label>
       <label><input type="radio" name="kind" value="once"><span data-t>On one date</span></label>
     </fieldset>
-    <label class="field"><span data-t>Amount left to pay (lei)</span><input name="total" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
-    <label class="field mon"><span data-t>Monthly payment (lei)</span><input name="installment" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <label class="field"><span><span data-t>Amount left to pay</span> (<span class="curName">lei</span>)</span><input name="total" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
+    <label class="field mon"><span><span data-t>Monthly payment</span> (<span class="curName">lei</span>)</span><input name="installment" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
     <label class="field"><span class="mon" data-t>Next payment date</span><span class="once" data-t>Due date</span><input name="due" type="date" required></label>
     <p class="err" id="debtErr" role="alert"></p>
     <div class="btnRow"><button type="button" class="ghost" value="cancel" data-close data-t>Cancel</button><button class="primary" value="ok" data-t>Save</button></div>
@@ -92,7 +94,7 @@
   <form id="payForm" method="dialog">
     <h2 id="payTitle" data-t>Log payment</h2>
     <label class="field"><span data-t>Debt</span><select name="debt"></select></label>
-    <label class="field"><span data-t>Amount paid (lei)</span><input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
+    <label class="field"><span><span data-t>Amount paid</span> (<span class="curName">lei</span>)</span><input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
     <label class="field"><span data-t>Paid on</span><input name="date" type="date" required></label>
     <p class="hint" id="payHint"></p>
     <p class="err" id="payErr" role="alert"></p>

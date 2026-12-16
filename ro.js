@@ -41,8 +41,8 @@ export default {
   'How is it paid?': 'Cum se plătește?',
   'Every month': 'Lunar',
   'On one date': 'La o dată',
-  'Amount left to pay (lei)': 'Suma rămasă de plată (lei)',
-  'Monthly payment (lei)': 'Rata lunară (lei)',
+  'Amount left to pay': 'Suma rămasă de plată',
+  'Monthly payment': 'Rata lunară',
   'Next payment date': 'Data următoarei plăți',
   'Due date': 'Data scadenței',
   'Cancel': 'Renunță',
@@ -54,14 +54,18 @@ export default {
   'That is less than you have already paid on it.': 'E mai puțin decât ai plătit deja.',
 
   // Payment form
-  'Amount paid (lei)': 'Suma plătită (lei)',
+  'Amount paid': 'Suma plătită',
   'Paid on': 'Plătit pe',
   '{0} left now, {1} after this payment.': 'Rest acum: {0}. După plată: {1}.',
   'Type the amount you paid.': 'Scrie suma plătită.',
   'That is more than is left on this debt ({0}).': 'E mai mult decât a rămas de plată ({0}).',
 
   // Backup
-  'Backup and language': 'Copie de rezervă și limbă',
+  'Backup, language and currency': 'Copie de rezervă, limbă și monedă',
+  'Currency': 'Monedă',
+  'Euro amounts use the European Central Bank rate of {0}: 1 € = {1} lei.': 'Sumele în euro folosesc cursul Băncii Centrale Europene din {0}: 1 € = {1} lei.',
+  'Euro amounts use the European Central Bank’s daily rate.': 'Sumele în euro folosesc cursul zilnic al Băncii Centrale Europene.',
+  'Could not get the euro exchange rate. Connect to the internet and try again.': 'Nu am putut lua cursul euro. Conectează-te la internet și încearcă din nou.',
   'Everything stays on this phone. Clearing Safari’s data deletes it, so save a backup now and then.': 'Totul rămâne pe acest telefon. Ștergerea datelor din Safari le șterge, așa că salvează din când în când o copie.',
   'Save backup': 'Salvează copia',
   'Restore backup': 'Restaurează copia',

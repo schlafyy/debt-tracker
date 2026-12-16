@@ -26,7 +26,7 @@ Used on an iPhone (Safari home-screen app), in short visits: right after paying,
 - Payments: an amount (and date) logged against a debt; the remaining balance decreases. A payment logged by mistake can be removed.
 - Data lives in localStorage on the phone; backup to a file and restore, because clearing Safari data deletes everything.
 - English and Romanian, following the phone's language; every UI string has a Romanian entry (test fails otherwise).
-- Currency: lei (RON) only.
+- Currency: amounts are stored in lei (RON). A lei / € switch shows and takes amounts in euro, converted at the European Central Bank daily rate (fetched from api.frankfurter.dev once a day, last rate kept for offline). Fetching the rate sends nothing about the user.
 - Undecided: reminders or notifications (not asked for), interest calculation (not asked for).
 
 ## Brand Commitments
