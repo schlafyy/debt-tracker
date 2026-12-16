@@ -20,22 +20,55 @@ export const addDays = (day, n) => { const [y, m, d] = ymd(day); const at = new 
 
 export const paidOf = (debt) => debt.payments.reduce((s, p) => s + p.amount, 0);
 
+// The k-th payment date of a repeating debt, counted from its `due` (k = 0).
+export const periodDate = (debt, k) => (debt.kind === 'weekly' ? addDays(debt.due, 7 * k) : addMonths(debt.due, k));
+
 // Where a debt stands today.
 // Monthly or weekly: every full payment moves the next due date one month or week on, so paying early counts.
 // A repeating payment with no total (like rent) never ends: `left` is null.
+// `offset` is what was paid before the terms last changed: those payments belong to earlier periods,
+// so a new price or day applies from the next payment on.
 export function status(debt, today) {
   const paid = paidOf(debt);
   const left = debt.total == null ? null : Math.max(0, debt.total - paid);
-  if (left === 0) return { paid, left, done: true, nextDue: null, nextAmount: 0, days: null };
-  let nextDue = debt.due, nextAmount = left;
+  if (left === 0) return { paid, left, done: true, nextDue: null, nextAmount: 0, days: null, covered: 0 };
+  let nextDue = debt.due, nextAmount = left, covered = 0;
   if (debt.kind !== 'once') {
-    const covered = Math.floor(paid / debt.installment);
-    nextDue = debt.kind === 'weekly' ? addDays(debt.due, 7 * covered) : addMonths(debt.due, covered);
-    nextAmount = debt.installment - (paid - covered * debt.installment);
+    const since = paid - (debt.offset ?? 0);
+    covered = Math.floor(since / debt.installment);
+    nextDue = periodDate(debt, covered);
+    nextAmount = debt.installment - (since - covered * debt.installment);
     if (left != null) nextAmount = Math.min(nextAmount, left);
   }
-  return { paid, left, done: false, nextDue, nextAmount, days: daysBetween(today, nextDue) };
+  return { paid, left, done: false, nextDue, nextAmount, days: daysBetween(today, nextDue), covered };
 }
+
+// The `offset` for new terms: everything paid except the part toward the current, unfinished period.
+export function carried(debt) {
+  const paid = paidOf(debt);
+  if (debt.kind === 'once') return paid;
+  const since = paid - (debt.offset ?? 0);
+  return paid - (since - Math.floor(since / debt.installment) * debt.installment);
+}
+
+// The date of the last payment of a repeating debt with a total; null when there is none.
+export function lastDue(debt, s) {
+  if (debt.kind === 'once' || s.done || s.left == null) return null;
+  return periodDate(debt, s.covered + Math.ceil((s.left - s.nextAmount) / debt.installment));
+}
+
+// What falls due on or before `end`, counting what is already late.
+export function dueBy(debt, s, end) {
+  if (s.done || s.nextDue > end) return 0;
+  if (debt.kind === 'once') return s.nextAmount;
+  let sum = s.nextAmount;
+  for (let k = s.covered + 1; periodDate(debt, k) <= end; k++) sum += debt.installment;
+  return s.left == null ? sum : Math.min(sum, s.left);
+}
+
+// Sunday of this week (weeks run Monday to Sunday) and the last day of this month.
+export const weekEnd = (day) => addDays(day, (7 - new Date(day + 'T12:00').getDay()) % 7);
+export const monthEnd = (day) => addDays(addMonths(day.slice(0, 8) + '01', 1), -1);
 
 // Unpaid debts by next due date (soonest first), then paid-off ones.
 export function sorted(debts, today) {
@@ -57,5 +90,6 @@ export function validDebts(list) {
   return Array.isArray(list) && list.every((d) => d && typeof d.id === 'string' && typeof d.name === 'string'
     && (d.cur === undefined || d.cur === 'lei' || d.cur === 'eur') && (Number.isInteger(d.total) ? d.total > 0 : d.total == null && d.kind !== 'once') && /^\d{4}-\d\d-\d\d$/.test(d.due)
     && (d.kind === 'once' || ((d.kind === 'monthly' || d.kind === 'weekly') && Number.isInteger(d.installment) && d.installment > 0))
+    && (d.offset === undefined || Number.isInteger(d.offset))
     && Array.isArray(d.payments) && d.payments.every((p) => Number.isInteger(p.amount) && p.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(p.date)));
 }

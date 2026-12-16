@@ -81,6 +81,10 @@ h1, h2 { margin: 0; }
 .lab { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--label); }
 .big { font-size: 28px; font-weight: 800; line-height: 1.15; margin-top: 3px; letter-spacing: -.01em; }
 .mid { font-size: 20px; font-weight: 700; line-height: 1.2; margin-top: 4px; }
+/* the bill's smaller breakdown line under the two main boxes */
+.dueRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.dueRow .box { padding: 8px 12px 9px; }
+.dueRow b { display: block; font-size: 16.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .box .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .soon { color: var(--soon); }
 .late { color: var(--late); }

@@ -1,7 +1,7 @@
 // node test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
+import { addDays, addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, weekEnd, monthEnd } from './logic.js';
 import RO from './ro.js';
 
 assert.equal(addMonths('2026-01-31', 1), '2026-02-28'); // short month: last day
@@ -57,6 +57,37 @@ const tv = { kind: 'weekly', total: 30000, installment: 20000, due: '2026-12-07'
 assert.deepEqual([status(tv, '2026-12-10').nextDue, status(tv, '2026-12-10').nextAmount], ['2026-12-14', 10000]);
 assert.equal(validDebts([{ id: 'r', name: 'Rent', kind: 'weekly', total: null, installment: 25000, due: '2026-12-21', payments: [] }]), true);
 assert.equal(validDebts([{ id: 'r', name: 'x', kind: 'once', total: null, due: '2026-12-21', payments: [] }]), false); // one date needs an amount
+
+// Rent goes from 250 to 270 after two paid weeks: those weeks stay paid, the new price starts next Monday.
+const rise = { kind: 'weekly', total: null, installment: 25000, due: '2026-12-07', payments: [{ amount: 25000, date: '2026-12-07' }, { amount: 25000, date: '2026-12-14' }, { amount: 5000, date: '2026-12-18' }] };
+let rs = status(rise, '2026-12-19');
+assert.deepEqual([rs.nextDue, rs.nextAmount], ['2026-12-21', 20000]); // 50 already toward the 21st
+Object.assign(rise, { installment: 27000, due: rs.nextDue, offset: carried(rise) });
+rs = status(rise, '2026-12-19');
+assert.deepEqual([rs.nextDue, rs.nextAmount, rs.days], ['2026-12-21', 22000, 2]); // not late, the 50 still counts
+rise.payments.push({ amount: 22000, date: '2026-12-21' });
+assert.equal(status(rise, '2026-12-21').nextDue, '2026-12-28');
+assert.equal(carried({ kind: 'once', payments: [{ amount: 7 }] }), 7);
+
+// Car loan: 5,750 € left at 250 € a month from 25 Dec 2026, so 23 payments: the last on 25 Oct 2028.
+const loan = { kind: 'monthly', total: 600000, installment: 25000, due: '2026-11-25', payments: [{ amount: 25000, date: '2026-11-24' }] };
+const ls = status(loan, '2026-12-16');
+assert.equal(lastDue(loan, ls), '2028-10-25');
+assert.equal(lastDue({ ...loan, total: 30000 }, status({ ...loan, total: 30000 }, '2026-12-16')), '2026-12-25'); // 50 € left: next is the last
+assert.equal(lastDue(rent, r), null); // no end
+assert.equal(lastDue(andrei, status(andrei, '2026-12-16')), null);
+
+// Due by Sunday 20 Dec and by 31 Dec, counting what is late
+assert.deepEqual([weekEnd('2026-12-16'), weekEnd('2026-12-20'), weekEnd('2026-12-21')], ['2026-12-20', '2026-12-20', '2026-12-27']);
+assert.deepEqual([monthEnd('2026-12-16'), monthEnd('2027-02-03')], ['2026-12-31', '2027-02-28']);
+assert.equal(dueBy(loan, ls, '2026-12-20'), 0);
+assert.equal(dueBy(loan, ls, '2026-12-31'), 25000);
+const weekly = { kind: 'weekly', total: null, installment: 25000, due: '2026-12-07', payments: [{ amount: 25000, date: '2026-12-07' }] };
+const ws = status(weekly, '2026-12-16'); // the 14th is late
+assert.equal(dueBy(weekly, ws, '2026-12-20'), 25000);
+assert.equal(dueBy(weekly, ws, '2026-12-31'), 25000 * 3); // 14th (late), 21st, 28th
+assert.equal(dueBy({ ...weekly, total: 60000 }, status({ ...weekly, total: 60000 }, '2026-12-16'), '2026-12-31'), 35000); // capped at what is left
+assert.equal(dueBy(phone, status(phone, '2026-12-16'), '2026-12-20'), 8900);
 
 // A euro debt beside lei ones: kept apart, and added at the rate only for the one total.
 const euroCar = { debt: { cur: 'eur' }, s: { left: 250000 } }; // 2,500 €

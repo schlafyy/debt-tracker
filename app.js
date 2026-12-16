@@ -1,4 +1,4 @@
-import { dayKey, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
+import { dayKey, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, weekEnd, monthEnd } from './logic.js';
 import RO from './ro.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +32,14 @@ const when = (days) => new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }
 // late, soon (within 3 days) or nothing: the colour of the due date
 const urgency = (s) => (s.done ? '' : s.days < 0 ? 'late' : s.days <= 3 ? 'soon' : '');
 const weekday = (day) => new Date(day + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' });
+const monthYear = (day) => new Date(day + 'T12:00').toLocaleDateString(locale(), { month: 'short', year: 'numeric' });
+// the list's short terms: for an installment debt, when it ends instead of the due day the stub already shows
+function shortTerms(d, s) {
+  const last = lastDue(d, s);
+  if (!last) return terms(d);
+  return d.kind === 'weekly' ? t('{0} a week, last payment {1}', money(d.installment, curOf(d)), date(last))
+    : t('{0} a month, last payment {1}', money(d.installment, curOf(d)), monthYear(last));
+}
 const terms = (d) => (d.kind === 'monthly' ? t('{0} a month, due on day {1}', money(d.installment, curOf(d)), +d.due.slice(8))
   : d.kind === 'weekly' ? t('{0} a week, every {1}', money(d.installment, curOf(d)), weekday(d.due))
   : t('One payment'));
@@ -100,13 +108,16 @@ function render() {
   $('backBtn').hidden = !debt;
   $('addBtn').hidden = !!debt;
   $('editBtn').hidden = !debt;
-  $('curSwitch').hidden = !!debt; // it only sets the currency of the list's total
+  $('curSwitch').hidden = $('dueRow').hidden = !!debt; // both belong to the list's totals
   if (debt) return renderDetail(debt, today);
 
   $('title').textContent = t('Debt tracker');
   const { open, done } = sorted(debts, today);
   const next = open[0];
   totalBox(open);
+  $('dueRow').hidden = !open.length;
+  $('dueWeek').textContent = joint(dueSums(open, weekEnd(today)));
+  $('dueMonth').textContent = joint(dueSums(open, monthEnd(today)));
   if (next) box(2, next.s.days < 0 ? t('Late since') : t('Next payment'), date(next.s.nextDue), `${when(next.s.days)}\u00a0· ${money(next.s.nextAmount, curOf(next.debt))}\u00a0· ${next.debt.name}`, urgency(next.s));
   else box(2, t('Next payment'), '—', '');
 
@@ -131,6 +142,18 @@ function totalBox(open) {
   box(1, t('Total to pay'), money(total, to), sub);
 }
 
+// What falls due by `end` across open debts, per currency.
+const dueSums = (open, end) => open.reduce((t, r) => { t[curOf(r.debt)] += dueBy(r.debt, r.s, end); return t; }, { lei: 0, eur: 0 });
+
+// Lei and euro as one figure in the switch's currency (whole units when converted);
+// without a rate they cannot be added, so they are written side by side.
+function joint(sums) {
+  const to = shown(), other = to === 'eur' ? 'lei' : 'eur';
+  if (!sums[other]) return money(sums[to], to);
+  if (!fx) return sums.lei ? `${money(sums.lei)} + ${money(sums.eur, 'eur')}` : money(sums.eur, 'eur');
+  return money(Math.round(combined(sums, to, fx.rate) / 100) * 100, to);
+}
+
 function box(n, label, value, sub, cls = '') {
   $(`box${n}Lab`).textContent = label;
   $(`box${n}`).textContent = value;
@@ -144,7 +167,7 @@ function row({ debt, s }) {
   const a = el('a', 'bill ' + urgency(s));
   a.href = '#' + encodeURIComponent(debt.id);
   const body = el('div', 'b');
-  body.append(el('div', 'n', debt.name), el('div', 'meta', terms(debt)));
+  body.append(el('div', 'n', debt.name), el('div', 'meta', shortTerms(debt, s)));
   const amt = el('div', 'amt');
   const c = curOf(debt);
   if (s.left == null) {
@@ -172,7 +195,8 @@ function renderDetail(debt, today) {
   else box(1, t('Left to pay'), money(s.left, c), t('{0} paid of {1}', money(s.paid, c), money(debt.total, c)));
   if (s.done) box(2, t('Next payment'), t('Paid off'), '');
   else box(2, s.days < 0 ? t('Late since') : t('Next payment'), date(s.nextDue), `${money(s.nextAmount, c)} · ${when(s.days)}`, urgency(s));
-  $('dTerms').textContent = terms(debt);
+  const last = lastDue(debt, s);
+  $('dTerms').textContent = last ? `${terms(debt)} · ${t('last payment {0}', date(last, true))}` : terms(debt);
   $('dBar').parentElement.hidden = s.left == null;
   if (s.left != null) $('dBar').style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
   const pays = [...debt.payments].sort((a, b) => b.date.localeCompare(a.date));
@@ -214,7 +238,8 @@ function openDebt(debt) {
     df.cur.value = curOf(debt);
     df.total.value = debt.total == null ? '' : forInput(debt.total);
     df.installment.value = debt.installment ? forInput(debt.installment) : '';
-    df.due.value = debt.due;
+    const s = status(debt, dayKey());
+    df.due.value = s.done ? debt.due : s.nextDue;
   } else df.due.value = dayKey();
   // amounts are kept in the debt's currency, so it is fixed once payments exist
   for (const r of df.cur) r.disabled = !!debt?.payments.length;
@@ -240,7 +265,9 @@ debtForm.onsubmit = (ev) => {
   const fields = { name: df.name.value.trim(), cur: df.cur.value, kind, total, installment, due: df.due.value };
   if (editing) {
     if (total !== null && total < editing.payments.reduce((s, p) => s + p.amount, 0)) return err(t('That is less than you have already paid on it.'));
+    if (kind !== 'once') fields.offset = carried(editing); // payments so far stay with the weeks or months they paid
     Object.assign(editing, fields);
+    if (kind === 'once') delete editing.offset;
   } else debts.push({ id: uid(), ...fields, payments: [], created: dayKey() });
   store();
   if (fields.cur === 'eur') getRate().then(render); // the total needs the rate
