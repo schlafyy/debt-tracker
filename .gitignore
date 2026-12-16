@@ -1,0 +1,6 @@
+# impeccable working material (screenshots, decision mocks, caches); the design record itself is kept
+.impeccable/review/
+.impeccable/mocks/
+.impeccable/questions/
+.impeccable/hook.cache.json
+.impeccable/config.local.json

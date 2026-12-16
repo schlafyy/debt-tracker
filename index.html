@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Debt tracker</title>
+<meta name="theme-color" content="#173a63">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Debts">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- data-t marks text that app.js translates; the English text is the key into ro.js -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+
+<header class="band">
+  <div class="top">
+    <button class="back" id="backBtn" type="button" hidden><svg><use href="#i-back"/></svg><span data-t>All debts</span></button>
+    <h1 id="title" data-t>Debt tracker</h1>
+  </div>
+  <div class="boxes">
+    <div class="box wide"><div class="lab" id="box1Lab"></div><div class="big" id="box1"></div><div class="sub" id="box1Sub"></div></div>
+    <div class="box"><div class="lab" id="box2Lab"></div><div class="mid" id="box2"></div><div class="sub" id="box2Sub"></div></div>
+  </div>
+</header>
+
+<main id="listView">
+  <ul class="bills" id="debts"></ul>
+  <div class="empty" id="empty" hidden>
+    <p data-t>No debts yet. Add each one with what is left to pay and when the next payment is due.</p>
+    <button type="button" class="primary" id="firstBtn" data-t>Add a debt</button>
+  </div>
+  <details class="paidOff" id="paidOff" hidden>
+    <summary><svg><use href="#i-back"/></svg><span id="paidOffSum"></span></summary>
+    <ul class="bills" id="doneDebts"></ul>
+  </details>
+  <section class="more" aria-labelledby="moreTitle">
+    <h2 id="moreTitle" data-t>Backup and language</h2>
+    <p class="note" data-t>Everything stays on this phone. Clearing Safari’s data deletes it, so save a backup now and then.</p>
+    <div class="btnRow">
+      <button type="button" class="ghost" id="exportBtn" data-t>Save backup</button>
+      <button type="button" class="ghost" id="importBtn" data-t>Restore backup</button>
+      <button type="button" class="ghost" id="langBtn"></button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <p class="status" id="backupStatus" role="status"></p>
+  </section>
+</main>
+
+<main id="detailView" hidden>
+  <p class="terms" id="dTerms"></p>
+  <div class="track"><i id="dBar"></i></div>
+  <h2 data-t>Payments</h2>
+  <ul class="history" id="history"></ul>
+  <p class="note" id="historyEmpty" data-t>No payments logged yet.</p>
+  <button type="button" class="danger" id="deleteBtn" data-t>Delete this debt</button>
+</main>
+
+<nav class="bar">
+  <button type="button" class="ghost" id="addBtn"><svg><use href="#i-plus"/></svg><span data-t>Debt</span></button>
+  <button type="button" class="ghost" id="editBtn" hidden data-t>Edit</button>
+  <button type="button" class="primary" id="payBtn" data-t>Log payment</button>
+</nav>
+
+<dialog id="debtDlg" aria-labelledby="debtTitle">
+  <form id="debtForm" method="dialog" data-kind="monthly">
+    <h2 id="debtTitle"></h2>
+    <label class="field"><span data-t>Name</span><input name="name" required maxlength="40" autocomplete="off"></label>
+    <fieldset class="seg">
+      <legend data-t>How is it paid?</legend>
+      <label><input type="radio" name="kind" value="monthly" checked><span data-t>Every month</span></label>
+      <label><input type="radio" name="kind" value="once"><span data-t>On one date</span></label>
+    </fieldset>
+    <label class="field"><span data-t>Amount left to pay (lei)</span><input name="total" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
+    <label class="field mon"><span data-t>Monthly payment (lei)</span><input name="installment" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <label class="field"><span class="mon" data-t>Next payment date</span><span class="once" data-t>Due date</span><input name="due" type="date" required></label>
+    <p class="err" id="debtErr" role="alert"></p>
+    <div class="btnRow"><button type="button" class="ghost" value="cancel" data-close data-t>Cancel</button><button class="primary" value="ok" data-t>Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="payDlg" aria-labelledby="payTitle">
+  <form id="payForm" method="dialog">
+    <h2 id="payTitle" data-t>Log payment</h2>
+    <label class="field"><span data-t>Debt</span><select name="debt"></select></label>
+    <label class="field"><span data-t>Amount paid (lei)</span><input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
+    <label class="field"><span data-t>Paid on</span><input name="date" type="date" required></label>
+    <p class="hint" id="payHint"></p>
+    <p class="err" id="payErr" role="alert"></p>
+    <div class="btnRow"><button type="button" class="ghost" value="cancel" data-close data-t>Cancel</button><button class="primary" value="ok" data-t>Log payment</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
