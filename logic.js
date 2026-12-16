@@ -57,14 +57,16 @@ export function lastDue(debt, s) {
   return periodDate(debt, s.covered + Math.ceil((s.left - s.nextAmount) / debt.installment));
 }
 
-// What falls due on or before `end`, counting what is already late.
-export function dueBy(debt, s, end) {
-  if (s.done || s.nextDue > end) return 0;
-  if (debt.kind === 'once') return s.nextAmount;
-  let sum = s.nextAmount;
-  for (let k = s.covered + 1; periodDate(debt, k) <= end; k++) sum += debt.installment;
-  return s.left == null ? sum : Math.min(sum, s.left);
+// Each payment that falls due on or before `end`, counting what is already late: [{ date, amount }].
+export function dueItems(debt, s, end) {
+  if (s.done || s.nextDue > end) return [];
+  const items = [{ date: s.nextDue, amount: s.nextAmount }];
+  if (debt.kind !== 'once') for (let k = s.covered + 1; periodDate(debt, k) <= end; k++) items.push({ date: periodDate(debt, k), amount: debt.installment });
+  if (s.left == null) return items;
+  let left = s.left; // a debt with a total stops at what is left
+  return items.map((i) => { const amount = Math.min(i.amount, left); left -= amount; return { ...i, amount }; }).filter((i) => i.amount > 0);
 }
+export const dueBy = (debt, s, end) => dueItems(debt, s, end).reduce((sum, i) => sum + i.amount, 0);
 
 // Sunday of this week (weeks run Monday to Sunday) and the last day of this month.
 export const weekEnd = (day) => addDays(day, (7 - new Date(day + 'T12:00').getDay()) % 7);

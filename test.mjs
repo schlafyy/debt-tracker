@@ -1,7 +1,7 @@
 // node test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addDays, addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, weekEnd, monthEnd } from './logic.js';
+import { addDays, addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, dueItems, weekEnd, monthEnd } from './logic.js';
 import RO from './ro.js';
 
 assert.equal(addMonths('2026-01-31', 1), '2026-02-28'); // short month: last day
@@ -88,6 +88,8 @@ assert.equal(dueBy(weekly, ws, '2026-12-20'), 25000);
 assert.equal(dueBy(weekly, ws, '2026-12-31'), 25000 * 3); // 14th (late), 21st, 28th
 assert.equal(dueBy({ ...weekly, total: 60000 }, status({ ...weekly, total: 60000 }, '2026-12-16'), '2026-12-31'), 35000); // capped at what is left
 assert.equal(dueBy(phone, status(phone, '2026-12-16'), '2026-12-20'), 8900);
+assert.deepEqual(dueItems(weekly, ws, '2026-12-31').map((i) => i.date), ['2026-12-14', '2026-12-21', '2026-12-28']);
+assert.deepEqual(dueItems({ ...weekly, total: 60000 }, status({ ...weekly, total: 60000 }, '2026-12-16'), '2026-12-31'), [{ date: '2026-12-14', amount: 25000 }, { date: '2026-12-21', amount: 10000 }]); // stops at what is left
 
 // A euro debt beside lei ones: kept apart, and added at the rate only for the one total.
 const euroCar = { debt: { cur: 'eur' }, s: { left: 250000 } }; // 2,500 €

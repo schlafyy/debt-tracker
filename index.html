@@ -33,8 +33,8 @@
     <div class="box"><div class="lab" id="box2Lab"></div><div class="mid" id="box2"></div><div class="sub" id="box2Sub"></div></div>
   </div>
   <div class="dueRow" id="dueRow">
-    <div class="box"><div class="lab" data-t>Due this week</div><b id="dueWeek"></b></div>
-    <div class="box"><div class="lab" data-t>Due this month</div><b id="dueMonth"></b></div>
+    <button type="button" class="box dueBtn" id="dueWeekBtn"><span class="lab" data-t>Due this week</span><b id="dueWeek"></b><svg><use href="#i-back"/></svg></button>
+    <button type="button" class="box dueBtn" id="dueMonthBtn"><span class="lab" data-t>Due this month</span><b id="dueMonth"></b><svg><use href="#i-back"/></svg></button>
   </div>
 </header>
 
@@ -110,6 +110,13 @@
     <p class="err" id="payErr" role="alert"></p>
     <div class="btnRow"><button type="button" class="ghost" value="cancel" data-close data-t>Cancel</button><button class="primary" value="ok" data-t>Log payment</button></div>
   </form>
+</dialog>
+
+<dialog id="dueDlg" aria-labelledby="dueTitle">
+  <h2 id="dueTitle"></h2>
+  <p class="hint" id="dueTotal"></p>
+  <ul class="dueList" id="dueList"></ul>
+  <div class="btnRow"><button type="button" class="ghost" data-close data-t>Close</button></div>
 </dialog>
 
 <script type="module" src="app.js"></script>

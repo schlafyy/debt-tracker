@@ -12,7 +12,7 @@ On an iPhone: open the link in Safari, Share, "Add to Home Screen".
 - **Repeating payments with no end** (like rent every Monday): leave the amount left to pay empty. The app tracks each week or month as due, paid or late; these are left out of the total at the top.
 - **Next due first:** the total left and the next payment sit at the top; debts are listed soonest first, amber when due within 3 days, red when late.
 - **Payments:** "Log payment" picks the next debt and fills in what is due; the balance goes down. A full monthly payment moves that debt's next date a month on, so paying early counts. Paid-off debts move to their own list.
-- **Due this week / this month:** under the total, counting anything already late; installment debts show their last payment date.
+- **Due this week / this month:** under the total, counting anything already late. Tap either to see each payment in it (date, debt, amount), and tap one to open that debt. Installment debts show their last payment date.
 - **Price changes:** editing a weekly or monthly amount (rent going up) applies from the next payment on; weeks and months already paid stay paid.
 - **Mistakes:** any payment can be removed from a debt's page, and a debt can be edited or deleted.
 - **Backup:** everything lives on the phone (localStorage). Save a backup file now and then, because clearing Safari's data deletes it.

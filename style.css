@@ -83,7 +83,12 @@ h1, h2 { margin: 0; }
 .mid { font-size: 20px; font-weight: 700; line-height: 1.2; margin-top: 4px; }
 /* the bill's smaller breakdown line under the two main boxes */
 .dueRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.dueRow .box { padding: 8px 12px 9px; }
+/* each box is a button that opens the list of what falls due */
+.dueBtn { position: relative; display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 8px 30px 9px 12px; transition: background-color .15s, border-color .15s; }
+.dueBtn:hover { border-color: rgba(141, 187, 240, .35); }
+.dueBtn:active { background: #13223a; }
+.dueBtn .lab { display: block; }
+.dueBtn svg { position: absolute; right: 8px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%) rotate(180deg); color: var(--label); }
 .dueRow b { display: block; font-size: 16.5px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .box .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .soon { color: var(--soon); }
@@ -149,6 +154,22 @@ main[hidden] { display: none; }
 .paidOff summary svg { width: 18px; height: 18px; transform: rotate(180deg); transition: transform .2s; }
 .paidOff[open] summary svg { transform: rotate(-90deg); }
 .paidOff .bill { opacity: .75; }
+
+/* ---------- Due sheet ---------- */
+
+.dueList { list-style: none; margin: 10px 0 0; padding: 0; background: var(--box); border: 1px solid var(--rule); border-radius: var(--r); }
+.dueList:empty { display: none; }
+.dueList li + li { border-top: 1px solid var(--rule); }
+.dueList a { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 56px; color: inherit; text-decoration: none; }
+.dueList a:active { background: #18263a; }
+.dueList .what { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dueList .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dueList .dt { font-size: 13px; color: var(--muted); }
+.dueList .late .dt { color: var(--late); }
+.dueList .soon .dt { color: var(--soon); }
+.dueList b { font-weight: 800; white-space: nowrap; }
+#dueDlg .hint { margin: 0; }
+#dueDlg h2 { margin-bottom: 4px; }
 
 /* ---------- Detail ---------- */
 

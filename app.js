@@ -1,4 +1,4 @@
-import { dayKey, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, weekEnd, monthEnd } from './logic.js';
+import { dayKey, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts, carried, lastDue, dueBy, dueItems, weekEnd, monthEnd } from './logic.js';
 import RO from './ro.js';
 
 const $ = (id) => document.getElementById(id);
@@ -143,6 +143,28 @@ function totalBox(open) {
 }
 
 // What falls due by `end` across open debts, per currency.
+// The sheet behind "Due this week" / "Due this month": every payment in that span, soonest first.
+function openDue(end, title, none) {
+  const today = dayKey(), open = sorted(debts, today).open;
+  const items = open.flatMap(({ debt, s }) => dueItems(debt, s, end).map((i) => ({ ...i, debt })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.debt.name.localeCompare(b.debt.name));
+  $('dueTitle').textContent = title;
+  $('dueTotal').textContent = items.length ? t('{0} in all', joint(dueSums(open, end))) : none;
+  $('dueList').replaceChildren(...items.map((i) => {
+    const days = daysBetween(today, i.date), li = el('li'), a = el('a', days < 0 ? 'late' : days <= 3 ? 'soon' : '');
+    a.href = '#' + encodeURIComponent(i.debt.id);
+    a.onclick = () => $('dueDlg').close();
+    const what = el('span', 'what');
+    what.append(el('span', 'nm', i.debt.name), el('span', 'dt', `${date(i.date)} · ${when(days)}`));
+    a.append(what, el('b', '', money(i.amount, curOf(i.debt))));
+    li.append(a);
+    return li;
+  }));
+  $('dueDlg').showModal();
+}
+$('dueWeekBtn').onclick = () => openDue(weekEnd(dayKey()), t('To pay this week'), t('Nothing due this week.'));
+$('dueMonthBtn').onclick = () => openDue(monthEnd(dayKey()), t('To pay this month'), t('Nothing due this month.'));
+
 const dueSums = (open, end) => open.reduce((t, r) => { t[curOf(r.debt)] += dueBy(r.debt, r.s, end); return t; }, { lei: 0, eur: 0 });
 
 // Lei and euro as one figure in the switch's currency (whole units when converted);
@@ -326,7 +348,7 @@ payForm.onsubmit = (ev) => {
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 // a tap on the dimmed backdrop closes the sheet
-for (const d of [debtDlg, payDlg]) d.onclick = (ev) => { if (ev.target === d) d.close(); };
+for (const d of [debtDlg, payDlg, $('dueDlg')]) d.onclick = (ev) => { if (ev.target === d) d.close(); };
 
 // ---------- Delete ----------
 
