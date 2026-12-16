@@ -1,4 +1,4 @@
-// Pure functions: no DOM, no storage. Money is whole bani (1 leu = 100 bani) so sums never drift.
+// Pure functions: no DOM, no storage. Money is whole hundredths of the debt's currency (bani or euro cents) so sums never drift.
 // Dates are 'YYYY-MM-DD' strings in the phone's local time.
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -40,23 +40,18 @@ export function sorted(debts, today) {
   return { open, done: rows.filter((r) => r.s.done) };
 }
 
-export const totalLeft = (rows) => rows.reduce((s, r) => s + r.s.left, 0);
+// What is left, per currency. A debt without `cur` is in lei (saved before euro debts existed).
+export const totalsByCur = (rows) => rows.reduce((t, r) => { t[r.debt.cur ?? 'lei'] += r.s.left; return t; }, { lei: 0, eur: 0 });
+// Both totals as one figure in `to`, the other currency converted at `rate` (lei for one euro).
+export const combined = ({ lei, eur }, to, rate) => (to === 'eur' ? eur + Math.round(lei / rate) : lei + Math.round(eur * rate));
 
 // A typed amount in lei to bani; NaN when it is not a positive amount.
 export const toBani = (lei) => (Number.isFinite(lei) && lei > 0 ? Math.round(lei * 100) : NaN);
 
-// Euro: amounts stay stored in lei; `rate` is lei for one euro.
-export const toEuroCents = (bani, rate) => Math.round(bani / rate);
-// A typed amount in the shown currency to bani (NaN when not a positive amount).
-export const fromTyped = (value, cur, rate) => (cur === 'eur' ? Math.round(toBani(value) * rate) : toBani(value));
-// Euro typed back into lei can miss the lei figure it was shown from by a few bani;
-// within one euro cent, take that figure so a debt can still reach exactly zero.
-export const snap = (bani, targets, rate) => targets.find((x) => Math.abs(x - bani) <= Math.ceil(rate)) ?? bani;
-
 // Checks a backup file's contents before it replaces anything.
 export function validDebts(list) {
   return Array.isArray(list) && list.every((d) => d && typeof d.id === 'string' && typeof d.name === 'string'
-    && Number.isInteger(d.total) && d.total > 0 && /^\d{4}-\d\d-\d\d$/.test(d.due)
+    && (d.cur === undefined || d.cur === 'lei' || d.cur === 'eur') && Number.isInteger(d.total) && d.total > 0 && /^\d{4}-\d\d-\d\d$/.test(d.due)
     && (d.kind === 'once' || (d.kind === 'monthly' && Number.isInteger(d.installment) && d.installment > 0))
     && Array.isArray(d.payments) && d.payments.every((p) => Number.isInteger(p.amount) && p.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(p.date)));
 }

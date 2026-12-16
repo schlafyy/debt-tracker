@@ -63,8 +63,8 @@ export default {
   // Backup
   'Backup, language and currency': 'Copie de rezervă, limbă și monedă',
   'Currency': 'Monedă',
-  'Euro amounts use the European Central Bank rate of {0}: 1 € = {1} lei.': 'Sumele în euro folosesc cursul Băncii Centrale Europene din {0}: 1 € = {1} lei.',
-  'Euro amounts use the European Central Bank’s daily rate.': 'Sumele în euro folosesc cursul zilnic al Băncii Centrale Europene.',
+  'The total at the top adds lei and euro debts at the European Central Bank rate of {0}: 1 € = {1} lei.': 'Totalul de sus adună datoriile în lei și în euro la cursul Băncii Centrale Europene din {0}: 1 € = {1} lei.',
+  'The total at the top adds lei and euro debts at the European Central Bank’s daily rate.': 'Totalul de sus adună datoriile în lei și în euro la cursul zilnic al Băncii Centrale Europene.',
   'Could not get the euro exchange rate. Connect to the internet and try again.': 'Nu am putut lua cursul euro. Conectează-te la internet și încearcă din nou.',
   'Everything stays on this phone. Clearing Safari’s data deletes it, so save a backup now and then.': 'Totul rămâne pe acest telefon. Ștergerea datelor din Safari le șterge, așa că salvează din când în când o copie.',
   'Save backup': 'Salvează copia',

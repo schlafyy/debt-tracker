@@ -1,7 +1,7 @@
 // node test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addMonths, daysBetween, status, sorted, totalLeft, toBani, validDebts, toEuroCents, fromTyped, snap } from './logic.js';
+import { addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
 import RO from './ro.js';
 
 assert.equal(addMonths('2026-01-31', 1), '2026-02-28'); // short month: last day
@@ -37,24 +37,20 @@ const phone = { name: 'Phone', kind: 'once', total: 8900, due: '2026-12-20', pay
 const list = sorted([{ name: 'Car', ...car }, andrei, phone], '2026-12-16');
 assert.deepEqual(list.open.map((r) => r.debt.name ?? 'x'), ['Phone', 'Car']);
 assert.equal(list.done.length, 1);
-assert.equal(totalLeft(list.open), 8900 + 2825000);
+assert.deepEqual(totalsByCur(list.open), { lei: 8900 + 2825000, eur: 0 });
 
 assert.equal(toBani(1250.5), 125050);
 assert.equal(toBani(0.1 + 0.2), 30); // no float drift
 assert.ok(Number.isNaN(toBani(0)) && Number.isNaN(toBani(NaN)) && Number.isNaN(toBani(-5)));
 
-// Euro at 5.3463 lei: 1,000 lei is 187.05 €, and 187.05 € typed back is 1,000.03 lei, which snaps to 1,000.
-const rate = 5.3463;
-assert.equal(toEuroCents(100000, rate), 18705);
-assert.equal(fromTyped(187.05, 'eur', rate), 100003);
-assert.equal(fromTyped(187.05, 'lei', rate), 18705);
-assert.ok(Number.isNaN(fromTyped(0, 'eur', rate)));
-assert.equal(snap(100003, [125000, 100000], rate), 100000);
-assert.equal(snap(99000, [125000, 100000], rate), 99000); // a real difference is kept
-for (let bani = 100; bani < 300000; bani += 997) { // every shown euro amount comes back within the snap
-  const back = fromTyped(toEuroCents(bani, rate) / 100, 'eur', rate);
-  assert.equal(snap(back, [bani], rate), bani);
-}
+// A euro debt beside lei ones: kept apart, and added at the rate only for the one total.
+const euroCar = { debt: { cur: 'eur' }, s: { left: 250000 } }; // 2,500 €
+const sums = totalsByCur([...list.open, euroCar]);
+assert.deepEqual(sums, { lei: 2833900, eur: 250000 });
+assert.equal(combined(sums, 'lei', 5), 2833900 + 1250000); // 2,500 € = 12,500 lei at 5
+assert.equal(combined(sums, 'eur', 5), 250000 + 566780); // 28,339 lei = 5,667.80 €
+assert.equal(validDebts([{ id: 'e', name: 'x', cur: 'eur', kind: 'once', total: 5, due: '2026-12-25', payments: [] }]), true);
+assert.equal(validDebts([{ id: 'e', name: 'x', cur: 'usd', kind: 'once', total: 5, due: '2026-12-25', payments: [] }]), false);
 
 const good = [{ id: 'a', name: 'Car', kind: 'monthly', total: 100, installment: 10, due: '2026-12-25', payments: [{ amount: 10, date: '2026-12-01' }] }];
 assert.equal(validDebts(good), true);

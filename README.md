@@ -13,7 +13,7 @@ On an iPhone: open the link in Safari, Share, "Add to Home Screen".
 - **Payments:** "Log payment" picks the next debt and fills in what is due; the balance goes down. A full monthly payment moves that debt's next date a month on, so paying early counts. Paid-off debts move to their own list.
 - **Mistakes:** any payment can be removed from a debt's page, and a debt can be edited or deleted.
 - **Backup:** everything lives on the phone (localStorage). Save a backup file now and then, because clearing Safari's data deletes it.
-- **Lei or euro:** the switch at the top shows and takes every amount in lei or €. Debts are kept in lei; euro uses the European Central Bank's daily rate (from frankfurter.dev, fetched once a day, the last one kept for offline). An untouched euro amount saves without rounding, and a typed one within a cent of what is due counts as exactly that.
+- **Lei and euro debts:** each debt is in lei or €, chosen when adding it; its amounts and payments stay in that currency. The total at the top adds both, shown in lei or € by the switch, at the European Central Bank's daily rate (from frankfurter.dev, fetched once a day, the last one kept for offline). A debt's currency is fixed once it has payments.
 - English and Romanian, following the phone's language.
 
 ## Develop

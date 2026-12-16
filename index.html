@@ -78,6 +78,11 @@
     <h2 id="debtTitle"></h2>
     <label class="field"><span data-t>Name</span><input name="name" required maxlength="40" autocomplete="off"></label>
     <fieldset class="seg">
+      <legend data-t>Currency</legend>
+      <label><input type="radio" name="cur" value="lei" checked><span>lei</span></label>
+      <label><input type="radio" name="cur" value="eur"><span>€</span></label>
+    </fieldset>
+    <fieldset class="seg">
       <legend data-t>How is it paid?</legend>
       <label><input type="radio" name="kind" value="monthly" checked><span data-t>Every month</span></label>
       <label><input type="radio" name="kind" value="once"><span data-t>On one date</span></label>

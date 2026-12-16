@@ -1,4 +1,4 @@
-import { dayKey, status, sorted, totalLeft, validDebts, toEuroCents, fromTyped, snap } from './logic.js';
+import { dayKey, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
 import RO from './ro.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,7 +7,7 @@ const save = (k, v) => localStorage.setItem('debt.' + k, JSON.stringify(v));
 
 let debts = load('debts', []);
 let lang = load('lang', navigator.language?.startsWith('ro') ? 'ro' : 'en');
-let cur = load('cur', 'lei'); // what amounts are shown and typed in; always stored in lei
+let cur = load('cur', 'lei'); // the currency of the combined total at the top; each debt keeps its own
 let fx = load('fx', null); // { rate: lei per euro, date: the rate's day, checked: the day it was fetched }
 const t = (text, ...args) => ((lang === 'ro' && RO[text]) || text).replace(/\{(\d)\}/g, (_, i) => args[i]);
 const locale = () => (lang === 'ro' ? 'ro-RO' : 'en-GB');
@@ -16,13 +16,12 @@ const store = () => save('debts', debts);
 
 // ---------- Formatting ----------
 
-const lei = (bani) => (bani / 100).toLocaleString(locale(), { minimumFractionDigits: bani % 100 ? 2 : 0, maximumFractionDigits: 2 }) + ' lei';
-const eur = () => cur === 'eur' && !!fx;
-const money = (bani) => (eur() ? (toEuroCents(bani, fx.rate) / 100).toLocaleString(locale(), { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol' }) : lei(bani));
-const forInput = (bani) => (eur() ? (toEuroCents(bani, fx.rate) / 100).toFixed(2) : (bani / 100).toFixed(2).replace(/\.00$/, ''));
-// An amount field remembers the exact lei it was filled with, so an untouched euro figure saves without rounding.
-function fillMoney(input, bani) { input.value = forInput(bani); input.dataset.pre = input.value; input.dataset.bani = bani; }
-const readMoney = (input) => (input.value && input.value === input.dataset.pre ? +input.dataset.bani : fromTyped(input.valueAsNumber, eur() ? 'eur' : 'lei', fx?.rate));
+const lei = (bani) => (bani / 100).toLocaleString(locale(), { minimumFractionDigits: bani % 100 ? 2 : 0, maximumFractionDigits: 2 }) + '\u00a0lei'; // the unit never wraps away from its number
+const curOf = (debt) => debt.cur ?? 'lei';
+const shown = () => (cur === 'eur' && fx ? 'eur' : 'lei');
+const money = (n, c = 'lei') => (c === 'eur' ? (n / 100).toLocaleString(locale(), { style: 'currency', currency: 'EUR', currencyDisplay: 'narrowSymbol', minimumFractionDigits: n % 100 ? 2 : 0 }) : lei(n));
+const forInput = (n) => (n / 100).toFixed(2).replace(/\.00$/, '');
+const curLabels = (form, c) => { for (const e of form.querySelectorAll('.curName')) e.textContent = c === 'eur' ? '€' : 'lei'; };
 function date(s, withYear) {
   const d = new Date(s + 'T12:00');
   const opts = { day: 'numeric', month: 'short' };
@@ -32,7 +31,7 @@ function date(s, withYear) {
 const when = (days) => new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(days, 'day');
 // late, soon (within 3 days) or nothing: the colour of the due date
 const urgency = (s) => (s.done ? '' : s.days < 0 ? 'late' : s.days <= 3 ? 'soon' : '');
-const terms = (d) => (d.kind === 'monthly' ? t('{0} a month, due on day {1}', money(d.installment), +d.due.slice(8)) : t('One payment'));
+const terms = (d) => (d.kind === 'monthly' ? t('{0} a month, due on day {1}', money(d.installment, curOf(d)), +d.due.slice(8)) : t('One payment'));
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -57,11 +56,10 @@ function applyLang() {
 // ---------- Currency ----------
 
 function applyCur() {
-  for (const b of $('curSwitch').children) b.setAttribute('aria-pressed', b.dataset.cur === (eur() ? 'eur' : 'lei'));
-  for (const e of document.querySelectorAll('.curName')) e.textContent = eur() ? '€' : 'lei';
+  for (const b of $('curSwitch').children) b.setAttribute('aria-pressed', b.dataset.cur === shown());
   $('rateNote').textContent = fx
-    ? t('Euro amounts use the European Central Bank rate of {0}: 1 € = {1} lei.', date(fx.date, true), fx.rate.toLocaleString(locale(), { maximumFractionDigits: 4 }))
-    : t('Euro amounts use the European Central Bank’s daily rate.');
+    ? t('The total at the top adds lei and euro debts at the European Central Bank rate of {0}: 1 € = {1} lei.', date(fx.date, true), fx.rate.toLocaleString(locale(), { maximumFractionDigits: 4 }))
+    : t('The total at the top adds lei and euro debts at the European Central Bank’s daily rate.');
   render();
 }
 
@@ -99,13 +97,14 @@ function render() {
   $('backBtn').hidden = !debt;
   $('addBtn').hidden = !!debt;
   $('editBtn').hidden = !debt;
+  $('curSwitch').hidden = !!debt; // it only sets the currency of the list's total
   if (debt) return renderDetail(debt, today);
 
   $('title').textContent = t('Debt tracker');
   const { open, done } = sorted(debts, today);
   const next = open[0];
-  box(1, t('Total to pay'), money(totalLeft(open)), open.length > 1 ? t('{0} debts', open.length) : open.length ? t('1 debt') : t('Nothing owed'));
-  if (next) box(2, next.s.days < 0 ? t('Late since') : t('Next payment'), date(next.s.nextDue), `${when(next.s.days)}\u00a0· ${money(next.s.nextAmount)}\u00a0· ${next.debt.name}`, urgency(next.s));
+  totalBox(open);
+  if (next) box(2, next.s.days < 0 ? t('Late since') : t('Next payment'), date(next.s.nextDue), `${when(next.s.days)}\u00a0· ${money(next.s.nextAmount, curOf(next.debt))}\u00a0· ${next.debt.name}`, urgency(next.s));
   else box(2, t('Next payment'), '—', '');
 
   $('debts').replaceChildren(...open.map(row));
@@ -114,6 +113,19 @@ function render() {
   $('paidOffSum').textContent = t('Paid off ({0})', done.length);
   $('doneDebts').replaceChildren(...done.map(row));
   $('payBtn').disabled = !open.length;
+}
+
+// Lei and euro debts as one total in the switch's currency, with the two parts underneath.
+// Without a rate yet the two cannot be added, so the euro part is shown on its own.
+function totalBox(open) {
+  const sums = totalsByCur(open), both = sums.lei > 0 && sums.eur > 0;
+  const count = open.length > 1 ? t('{0} debts', open.length) : open.length ? t('1 debt') : t('Nothing owed');
+  if (!fx) return box(1, t('Total to pay'), sums.eur && !sums.lei ? money(sums.eur, 'eur') : money(sums.lei), both ? `+ ${money(sums.eur, 'eur')}` : count);
+  const to = shown(), other = to === 'eur' ? 'lei' : 'eur';
+  const sub = both ? `${money(sums.lei)} + ${money(sums.eur, 'eur')}` : sums[other] ? `= ${money(sums[other], other)}` : count;
+  // a converted total is approximate, so it is shown in whole lei or euro
+  const total = sums[other] ? Math.round(combined(sums, to, fx.rate) / 100) * 100 : sums[to];
+  box(1, t('Total to pay'), money(total, to), sub);
 }
 
 function box(n, label, value, sub, cls = '') {
@@ -131,7 +143,8 @@ function row({ debt, s }) {
   const body = el('div', 'b');
   body.append(el('div', 'n', debt.name), el('div', 'meta', terms(debt)));
   const amt = el('div', 'amt');
-  amt.append(el('b', '', money(s.left)), el('span', '', t('of {0}', money(debt.total))));
+  const c = curOf(debt);
+  amt.append(el('b', '', money(s.left, c)), el('span', '', t('of {0}', money(debt.total, c))));
   const track = el('div', 'track'), fill = el('i');
   fill.style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
   track.append(fill);
@@ -145,11 +158,11 @@ function row({ debt, s }) {
 }
 
 function renderDetail(debt, today) {
-  const s = status(debt, today);
+  const s = status(debt, today), c = curOf(debt);
   $('title').textContent = debt.name;
-  box(1, t('Left to pay'), money(s.left), t('{0} paid of {1}', money(s.paid), money(debt.total)));
+  box(1, t('Left to pay'), money(s.left, c), t('{0} paid of {1}', money(s.paid, c), money(debt.total, c)));
   if (s.done) box(2, t('Next payment'), t('Paid off'), '');
-  else box(2, s.days < 0 ? t('Late since') : t('Next payment'), date(s.nextDue), `${money(s.nextAmount)} · ${when(s.days)}`, urgency(s));
+  else box(2, s.days < 0 ? t('Late since') : t('Next payment'), date(s.nextDue), `${money(s.nextAmount, c)} · ${when(s.days)}`, urgency(s));
   $('dTerms').textContent = terms(debt);
   $('dBar').style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
   const pays = [...debt.payments].sort((a, b) => b.date.localeCompare(a.date));
@@ -160,12 +173,12 @@ function renderDetail(debt, today) {
     x.setAttribute('aria-label', t('Remove payment'));
     x.innerHTML = '<svg><use href="#i-x"/></svg>';
     x.onclick = () => {
-      if (!confirm(t('Remove the payment of {0} from {1}?', money(p.amount), date(p.date, true)))) return;
+      if (!confirm(t('Remove the payment of {0} from {1}?', money(p.amount, c), date(p.date, true)))) return;
       debt.payments = debt.payments.filter((q) => q !== p);
       store();
       render();
     };
-    li.append(el('span', 'hd', date(p.date, true)), el('b', '', money(p.amount)), x);
+    li.append(el('span', 'hd', date(p.date, true)), el('b', '', money(p.amount, c)), x);
     return li;
   }));
   $('historyEmpty').hidden = pays.length > 0;
@@ -184,36 +197,41 @@ function openDebt(debt) {
   editing = debt;
   $('debtTitle').textContent = debt ? t('Edit debt') : t('New debt');
   debtForm.reset();
-  for (const i of [df.total, df.installment]) delete i.dataset.pre;
   $('debtErr').textContent = '';
   if (debt) {
     df.name.value = debt.name;
     df.kind.value = debt.kind;
-    fillMoney(df.total, debt.total);
-    if (debt.installment) fillMoney(df.installment, debt.installment);
+    df.cur.value = curOf(debt);
+    df.total.value = forInput(debt.total);
+    df.installment.value = debt.installment ? forInput(debt.installment) : '';
     df.due.value = debt.due;
   } else df.due.value = dayKey();
+  // amounts are kept in the debt's currency, so it is fixed once payments exist
+  for (const r of df.cur) r.disabled = !!debt?.payments.length;
   debtForm.dataset.kind = df.kind.value;
+  curLabels(debtForm, df.cur.value);
   debtDlg.showModal();
 }
 $('addBtn').onclick = $('firstBtn').onclick = () => openDebt(null);
 $('editBtn').onclick = () => openDebt(current());
 for (const r of df.kind) r.onchange = () => { debtForm.dataset.kind = df.kind.value; };
+for (const r of df.cur) r.onchange = () => curLabels(debtForm, df.cur.value);
 
 debtForm.onsubmit = (ev) => {
   const kind = df.kind.value;
-  const total = readMoney(df.total), installment = kind === 'monthly' ? readMoney(df.installment) : undefined;
+  const total = toBani(df.total.valueAsNumber), installment = kind === 'monthly' ? toBani(df.installment.valueAsNumber) : undefined;
   const err = (msg) => { ev.preventDefault(); $('debtErr').textContent = msg; };
   if (!df.name.value.trim()) return err(t('Give the debt a name.'));
   if (!total) return err(t('Type the amount left to pay.'));
   if (kind === 'monthly' && !installment) return err(t('Type how much you pay each month.'));
   if (!df.due.value) return err(t('Pick a date.'));
-  const fields = { name: df.name.value.trim(), kind, total, installment, due: df.due.value };
+  const fields = { name: df.name.value.trim(), cur: df.cur.value, kind, total, installment, due: df.due.value };
   if (editing) {
     if (total < editing.payments.reduce((s, p) => s + p.amount, 0)) return err(t('That is less than you have already paid on it.'));
     Object.assign(editing, fields);
   } else debts.push({ id: uid(), ...fields, payments: [], created: dayKey() });
   store();
+  if (fields.cur === 'eur') getRate().then(render); // the total needs the rate
   render();
 };
 
@@ -221,20 +239,14 @@ debtForm.onsubmit = (ev) => {
 
 const payDlg = $('payDlg'), payForm = $('payForm'), pf = payForm.elements;
 
-// The typed payment in bani; a euro figure within a cent of what is due or left counts as exactly that.
-function payAmount(debt) {
-  const s = status(debt, dayKey()), amount = readMoney(pf.amount);
-  return eur() ? snap(amount, [s.nextAmount, s.left], fx.rate) : amount;
-}
-
 function payHint() {
   const debt = debts.find((d) => d.id === pf.debt.value);
   if (!debt) return;
   const s = status(debt, dayKey());
-  const amount = payAmount(debt) || 0;
+  const amount = toBani(pf.amount.valueAsNumber) || 0, c = curOf(debt);
   const over = amount > s.left;
-  $('payHint').textContent = over ? '' : t('{0} left now, {1} after this payment.', money(s.left), money(s.left - amount));
-  $('payErr').textContent = over ? t('That is more than is left on this debt ({0}).', money(s.left)) : '';
+  $('payHint').textContent = over ? '' : t('{0} left now, {1} after this payment.', money(s.left, c), money(s.left - amount, c));
+  $('payErr').textContent = over ? t('That is more than is left on this debt ({0}).', money(s.left, c)) : '';
 }
 
 $('payBtn').onclick = () => {
@@ -250,7 +262,8 @@ $('payBtn').onclick = () => {
 };
 function prefill() {
   const s = status(debts.find((d) => d.id === pf.debt.value), dayKey());
-  fillMoney(pf.amount, s.nextAmount);
+  pf.amount.value = forInput(s.nextAmount);
+  curLabels(payForm, curOf(debts.find((d) => d.id === pf.debt.value)));
   payHint();
 }
 pf.debt.onchange = prefill;
@@ -259,11 +272,11 @@ pf.amount.oninput = payHint;
 payForm.onsubmit = (ev) => {
   payHint(); // the hint must match the amount being saved, however it was typed
   const debt = debts.find((d) => d.id === pf.debt.value);
-  const amount = payAmount(debt);
+  const amount = toBani(pf.amount.valueAsNumber);
   const left = status(debt, dayKey()).left;
   const err = (msg) => { ev.preventDefault(); $('payErr').textContent = msg; };
   if (!amount) return err(t('Type the amount you paid.'));
-  if (amount > left) return err(t('That is more than is left on this debt ({0}).', money(left)));
+  if (amount > left) return err(t('That is more than is left on this debt ({0}).', money(left, curOf(debt))));
   if (!pf.date.value) return err(t('Pick a date.'));
   debt.payments.push({ id: uid(), amount, date: pf.date.value });
   store();
@@ -313,6 +326,6 @@ $('importFile').onchange = async (ev) => {
 // ---------- Start ----------
 
 applyLang();
-if (cur === 'eur') getRate().then(applyCur);
+if (cur === 'eur' || debts.some((d) => d.cur === 'eur')) getRate().then(applyCur);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
