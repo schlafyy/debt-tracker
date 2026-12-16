@@ -31,7 +31,10 @@ function date(s, withYear) {
 const when = (days) => new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(days, 'day');
 // late, soon (within 3 days) or nothing: the colour of the due date
 const urgency = (s) => (s.done ? '' : s.days < 0 ? 'late' : s.days <= 3 ? 'soon' : '');
-const terms = (d) => (d.kind === 'monthly' ? t('{0} a month, due on day {1}', money(d.installment, curOf(d)), +d.due.slice(8)) : t('One payment'));
+const weekday = (day) => new Date(day + 'T12:00').toLocaleDateString(locale(), { weekday: 'long' });
+const terms = (d) => (d.kind === 'monthly' ? t('{0} a month, due on day {1}', money(d.installment, curOf(d)), +d.due.slice(8))
+  : d.kind === 'weekly' ? t('{0} a week, every {1}', money(d.installment, curOf(d)), weekday(d.due))
+  : t('One payment'));
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -144,11 +147,16 @@ function row({ debt, s }) {
   body.append(el('div', 'n', debt.name), el('div', 'meta', terms(debt)));
   const amt = el('div', 'amt');
   const c = curOf(debt);
-  amt.append(el('b', '', money(s.left, c)), el('span', '', t('of {0}', money(debt.total, c))));
-  const track = el('div', 'track'), fill = el('i');
-  fill.style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
-  track.append(fill);
-  body.append(amt, track);
+  if (s.left == null) {
+    amt.append(el('b', '', money(s.nextAmount, c)), el('span', '', t('next payment')));
+    body.append(amt);
+  } else {
+    amt.append(el('b', '', money(s.left, c)), el('span', '', t('of {0}', money(debt.total, c))));
+    const track = el('div', 'track'), fill = el('i');
+    fill.style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
+    track.append(fill);
+    body.append(amt, track);
+  }
   const stub = el('div', 'stub');
   if (s.done) stub.append(el('div', 'lab', t('Paid off')), el('div', 'd', date(debt.payments.map((p) => p.date).sort().at(-1))));
   else stub.append(el('div', 'lab', s.days < 0 ? t('Late') : t('Due')), el('div', 'd', date(s.nextDue)), el('div', 'rel', when(s.days)), el('div', 'bc'));
@@ -160,11 +168,13 @@ function row({ debt, s }) {
 function renderDetail(debt, today) {
   const s = status(debt, today), c = curOf(debt);
   $('title').textContent = debt.name;
-  box(1, t('Left to pay'), money(s.left, c), t('{0} paid of {1}', money(s.paid, c), money(debt.total, c)));
+  if (s.left == null) box(1, t('Paid so far'), money(s.paid, c), t('No end amount'));
+  else box(1, t('Left to pay'), money(s.left, c), t('{0} paid of {1}', money(s.paid, c), money(debt.total, c)));
   if (s.done) box(2, t('Next payment'), t('Paid off'), '');
   else box(2, s.days < 0 ? t('Late since') : t('Next payment'), date(s.nextDue), `${money(s.nextAmount, c)} · ${when(s.days)}`, urgency(s));
   $('dTerms').textContent = terms(debt);
-  $('dBar').style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
+  $('dBar').parentElement.hidden = s.left == null;
+  if (s.left != null) $('dBar').style.width = (100 * s.paid / debt.total).toFixed(1) + '%';
   const pays = [...debt.payments].sort((a, b) => b.date.localeCompare(a.date));
   $('history').replaceChildren(...pays.map((p) => {
     const li = el('li');
@@ -202,7 +212,7 @@ function openDebt(debt) {
     df.name.value = debt.name;
     df.kind.value = debt.kind;
     df.cur.value = curOf(debt);
-    df.total.value = forInput(debt.total);
+    df.total.value = debt.total == null ? '' : forInput(debt.total);
     df.installment.value = debt.installment ? forInput(debt.installment) : '';
     df.due.value = debt.due;
   } else df.due.value = dayKey();
@@ -219,15 +229,17 @@ for (const r of df.cur) r.onchange = () => curLabels(debtForm, df.cur.value);
 
 debtForm.onsubmit = (ev) => {
   const kind = df.kind.value;
-  const total = toBani(df.total.valueAsNumber), installment = kind === 'monthly' ? toBani(df.installment.valueAsNumber) : undefined;
+  // a repeating payment may leave the total empty: it has no end, like rent
+  const total = kind !== 'once' && df.total.value.trim() === '' ? null : toBani(df.total.valueAsNumber);
+  const installment = kind !== 'once' ? toBani(df.installment.valueAsNumber) : undefined;
   const err = (msg) => { ev.preventDefault(); $('debtErr').textContent = msg; };
   if (!df.name.value.trim()) return err(t('Give the debt a name.'));
-  if (!total) return err(t('Type the amount left to pay.'));
-  if (kind === 'monthly' && !installment) return err(t('Type how much you pay each month.'));
+  if (total !== null && !total) return err(t('Type the amount left to pay.'));
+  if (kind !== 'once' && !installment) return err(t('Type the amount of each payment.'));
   if (!df.due.value) return err(t('Pick a date.'));
   const fields = { name: df.name.value.trim(), cur: df.cur.value, kind, total, installment, due: df.due.value };
   if (editing) {
-    if (total < editing.payments.reduce((s, p) => s + p.amount, 0)) return err(t('That is less than you have already paid on it.'));
+    if (total !== null && total < editing.payments.reduce((s, p) => s + p.amount, 0)) return err(t('That is less than you have already paid on it.'));
     Object.assign(editing, fields);
   } else debts.push({ id: uid(), ...fields, payments: [], created: dayKey() });
   store();
@@ -244,8 +256,10 @@ function payHint() {
   if (!debt) return;
   const s = status(debt, dayKey());
   const amount = toBani(pf.amount.valueAsNumber) || 0, c = curOf(debt);
-  const over = amount > s.left;
-  $('payHint').textContent = over ? '' : t('{0} left now, {1} after this payment.', money(s.left, c), money(s.left - amount, c));
+  const over = s.left != null && amount > s.left;
+  $('payHint').textContent = over ? ''
+    : s.left == null ? t('{0} paid so far, {1} after this payment.', money(s.paid, c), money(s.paid + amount, c))
+    : t('{0} left now, {1} after this payment.', money(s.left, c), money(s.left - amount, c));
   $('payErr').textContent = over ? t('That is more than is left on this debt ({0}).', money(s.left, c)) : '';
 }
 
@@ -276,7 +290,7 @@ payForm.onsubmit = (ev) => {
   const left = status(debt, dayKey()).left;
   const err = (msg) => { ev.preventDefault(); $('payErr').textContent = msg; };
   if (!amount) return err(t('Type the amount you paid.'));
-  if (amount > left) return err(t('That is more than is left on this debt ({0}).', money(left, curOf(debt))));
+  if (left != null && amount > left) return err(t('That is more than is left on this debt ({0}).', money(left, curOf(debt))));
   if (!pf.date.value) return err(t('Pick a date.'));
   debt.payments.push({ id: uid(), amount, date: pf.date.value });
   store();

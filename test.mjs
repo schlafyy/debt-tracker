@@ -1,7 +1,7 @@
 // node test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
+import { addDays, addMonths, daysBetween, status, sorted, totalsByCur, combined, toBani, validDebts } from './logic.js';
 import RO from './ro.js';
 
 assert.equal(addMonths('2026-01-31', 1), '2026-02-28'); // short month: last day
@@ -42,6 +42,21 @@ assert.deepEqual(totalsByCur(list.open), { lei: 8900 + 2825000, eur: 0 });
 assert.equal(toBani(1250.5), 125050);
 assert.equal(toBani(0.1 + 0.2), 30); // no float drift
 assert.ok(Number.isNaN(toBani(0)) && Number.isNaN(toBani(NaN)) && Number.isNaN(toBani(-5)));
+
+// Weekly rent with no end: 250 € every Monday from 21 Dec 2026
+assert.equal(addDays('2026-12-28', 7), '2027-01-04');
+const rent = { kind: 'weekly', cur: 'eur', total: null, installment: 25000, due: '2026-12-21', payments: [] };
+let r = status(rent, '2026-12-16');
+assert.deepEqual([r.left, r.done, r.nextDue, r.nextAmount, r.days], [null, false, '2026-12-21', 25000, 5]);
+rent.payments.push({ amount: 25000, date: '2026-12-21' }, { amount: 10000, date: '2026-12-27' });
+r = status(rent, '2027-01-01');
+assert.deepEqual([r.nextDue, r.nextAmount, r.days], ['2026-12-28', 15000, -4]); // week two only partly paid: late
+assert.deepEqual(totalsByCur([{ debt: rent, s: r }]), { lei: 0, eur: 0 }); // never-ending payments are not in the total
+// Weekly with a total: the last payment is only what is left
+const tv = { kind: 'weekly', total: 30000, installment: 20000, due: '2026-12-07', payments: [{ amount: 20000, date: '2026-12-07' }] };
+assert.deepEqual([status(tv, '2026-12-10').nextDue, status(tv, '2026-12-10').nextAmount], ['2026-12-14', 10000]);
+assert.equal(validDebts([{ id: 'r', name: 'Rent', kind: 'weekly', total: null, installment: 25000, due: '2026-12-21', payments: [] }]), true);
+assert.equal(validDebts([{ id: 'r', name: 'x', kind: 'once', total: null, due: '2026-12-21', payments: [] }]), false); // one date needs an amount
 
 // A euro debt beside lei ones: kept apart, and added at the rate only for the one total.
 const euroCar = { debt: { cur: 'eur' }, s: { left: 250000 } }; // 2,500 €

@@ -225,7 +225,7 @@ dialog h2 { font-size: 19px; font-weight: 800; margin-bottom: 14px; }
 .field select { background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%); background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px; background-size: 5px 5px; background-repeat: no-repeat; }
 .field input:focus, .field select:focus { border-color: var(--label); outline: none; }
 input[type="date"] { min-width: 0; }
-.seg { border: 0; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+.seg { border: 0; padding: 0; margin: 0 0 12px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; }
 .seg legend { font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--label); margin-bottom: 5px; padding: 0; }
 .seg label { position: relative; }
 .seg input { position: absolute; opacity: 0; inset: 0; }
@@ -234,11 +234,14 @@ input[type="date"] { min-width: 0; }
   background: var(--box); border: 1px solid var(--rule); color: var(--muted); font-weight: 600; text-align: center;
 }
 .seg label:first-of-type span { border-radius: 6px 0 0 6px; }
-.seg label:last-of-type span { border-radius: 0 6px 6px 0; border-left: 0; }
+.seg label:last-of-type span { border-radius: 0 6px 6px 0; }
+.seg label + label span { border-left: 0; }
 .seg input:disabled + span { opacity: .45; }
 .seg input:checked + span { background: var(--band); border-color: var(--label); color: var(--text); }
 .seg input:focus-visible + span { outline: 2px solid var(--label); outline-offset: 2px; }
-form[data-kind="once"] .mon, form[data-kind="monthly"] .once { display: none; }
+#debtForm[data-kind="once"] .k-rec, #debtForm:not([data-kind="once"]) .k-once,
+#debtForm:not([data-kind="monthly"]) .k-monthly, #debtForm:not([data-kind="weekly"]) .k-weekly { display: none; }
+.field small { display: block; font-size: 13px; color: var(--muted); margin-top: 5px; }
 .hint { font-size: 14px; color: var(--muted); margin: 0 0 4px; }
 .err { color: var(--late); font-size: 14px; margin: 0 0 8px; min-height: 0; }
 .err:empty { display: none; }

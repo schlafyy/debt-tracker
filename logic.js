@@ -16,19 +16,23 @@ export function addMonths(first, n) {
   return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`;
 }
 
+export const addDays = (day, n) => { const [y, m, d] = ymd(day); const at = new Date(Date.UTC(y, m, d + n)); return `${at.getUTCFullYear()}-${pad(at.getUTCMonth() + 1)}-${pad(at.getUTCDate())}`; };
+
 export const paidOf = (debt) => debt.payments.reduce((s, p) => s + p.amount, 0);
 
 // Where a debt stands today.
-// Monthly: every full installment paid moves the next due date one month on, so paying early counts.
+// Monthly or weekly: every full payment moves the next due date one month or week on, so paying early counts.
+// A repeating payment with no total (like rent) never ends: `left` is null.
 export function status(debt, today) {
   const paid = paidOf(debt);
-  const left = Math.max(0, debt.total - paid);
+  const left = debt.total == null ? null : Math.max(0, debt.total - paid);
   if (left === 0) return { paid, left, done: true, nextDue: null, nextAmount: 0, days: null };
   let nextDue = debt.due, nextAmount = left;
-  if (debt.kind === 'monthly') {
+  if (debt.kind !== 'once') {
     const covered = Math.floor(paid / debt.installment);
-    nextDue = addMonths(debt.due, covered);
-    nextAmount = Math.min(debt.installment - (paid - covered * debt.installment), left);
+    nextDue = debt.kind === 'weekly' ? addDays(debt.due, 7 * covered) : addMonths(debt.due, covered);
+    nextAmount = debt.installment - (paid - covered * debt.installment);
+    if (left != null) nextAmount = Math.min(nextAmount, left);
   }
   return { paid, left, done: false, nextDue, nextAmount, days: daysBetween(today, nextDue) };
 }
@@ -41,7 +45,7 @@ export function sorted(debts, today) {
 }
 
 // What is left, per currency. A debt without `cur` is in lei (saved before euro debts existed).
-export const totalsByCur = (rows) => rows.reduce((t, r) => { t[r.debt.cur ?? 'lei'] += r.s.left; return t; }, { lei: 0, eur: 0 });
+export const totalsByCur = (rows) => rows.reduce((t, r) => { t[r.debt.cur ?? 'lei'] += r.s.left ?? 0; return t; }, { lei: 0, eur: 0 });
 // Both totals as one figure in `to`, the other currency converted at `rate` (lei for one euro).
 export const combined = ({ lei, eur }, to, rate) => (to === 'eur' ? eur + Math.round(lei / rate) : lei + Math.round(eur * rate));
 
@@ -51,7 +55,7 @@ export const toBani = (lei) => (Number.isFinite(lei) && lei > 0 ? Math.round(lei
 // Checks a backup file's contents before it replaces anything.
 export function validDebts(list) {
   return Array.isArray(list) && list.every((d) => d && typeof d.id === 'string' && typeof d.name === 'string'
-    && (d.cur === undefined || d.cur === 'lei' || d.cur === 'eur') && Number.isInteger(d.total) && d.total > 0 && /^\d{4}-\d\d-\d\d$/.test(d.due)
-    && (d.kind === 'once' || (d.kind === 'monthly' && Number.isInteger(d.installment) && d.installment > 0))
+    && (d.cur === undefined || d.cur === 'lei' || d.cur === 'eur') && (Number.isInteger(d.total) ? d.total > 0 : d.total == null && d.kind !== 'once') && /^\d{4}-\d\d-\d\d$/.test(d.due)
+    && (d.kind === 'once' || ((d.kind === 'monthly' || d.kind === 'weekly') && Number.isInteger(d.installment) && d.installment > 0))
     && Array.isArray(d.payments) && d.payments.every((p) => Number.isInteger(p.amount) && p.amount > 0 && /^\d{4}-\d\d-\d\d$/.test(p.date)));
 }

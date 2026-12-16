@@ -85,11 +85,12 @@
     <fieldset class="seg">
       <legend data-t>How is it paid?</legend>
       <label><input type="radio" name="kind" value="monthly" checked><span data-t>Every month</span></label>
+      <label><input type="radio" name="kind" value="weekly"><span data-t>Every week</span></label>
       <label><input type="radio" name="kind" value="once"><span data-t>On one date</span></label>
     </fieldset>
-    <label class="field"><span><span data-t>Amount left to pay</span> (<span class="curName">lei</span>)</span><input name="total" type="number" inputmode="decimal" step="0.01" min="0.01" required></label>
-    <label class="field mon"><span><span data-t>Monthly payment</span> (<span class="curName">lei</span>)</span><input name="installment" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
-    <label class="field"><span class="mon" data-t>Next payment date</span><span class="once" data-t>Due date</span><input name="due" type="date" required></label>
+    <label class="field"><span><span data-t>Amount left to pay</span> (<span class="curName">lei</span>)</span><input name="total" type="number" inputmode="decimal" step="0.01" min="0.01"><small class="k-rec" data-t>Leave empty if it has no end, like rent.</small></label>
+    <label class="field k-rec"><span><span class="k-monthly" data-t>Monthly payment</span><span class="k-weekly" data-t>Weekly payment</span> (<span class="curName">lei</span>)</span><input name="installment" type="number" inputmode="decimal" step="0.01" min="0.01"></label>
+    <label class="field"><span class="k-rec" data-t>Next payment date</span><span class="k-once" data-t>Due date</span><input name="due" type="date" required></label>
     <p class="err" id="debtErr" role="alert"></p>
     <div class="btnRow"><button type="button" class="ghost" value="cancel" data-close data-t>Cancel</button><button class="primary" value="ok" data-t>Save</button></div>
   </form>

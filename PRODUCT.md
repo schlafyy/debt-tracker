@@ -22,7 +22,7 @@ A private, single-person ledger: no accounts, no bank links, nothing sent anywhe
 Used on an iPhone (Safari home-screen app), in short visits: right after paying, or when checking what's due. Amounts are in Romanian lei. Phone language may be English or Romanian.
 
 ## Capabilities and Constraints
-- Debts: a name, the amount owed, and either a monthly due day (installments) or a single due date.
+- Debts: a name, the amount owed, and either a monthly or weekly payment (installments) or a single due date. A monthly or weekly payment may have no total (rent): it repeats until deleted and is left out of the total owed.
 - Payments: an amount (and date) logged against a debt; the remaining balance decreases. A payment logged by mistake can be removed.
 - Data lives in localStorage on the phone; backup to a file and restore, because clearing Safari data deletes everything.
 - English and Romanian, following the phone's language; every UI string has a Romanian entry (test fails otherwise).
